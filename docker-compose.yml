@@ -1,0 +1,110 @@
+networks:
+  default_network:
+    driver: bridge
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - ./mnt/postgres:/var/lib/postgresql
+      - ./configs/create_db.sh:/docker-entrypoint-initdb.d/create_db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "5432:5432"   
+    networks:
+      - default_network
+    restart: unless-stopped
+
+  #################################################
+  # IMPORTANT: pgadmin is not started by default.
+  # - To Start
+  #   docker-compose --profile manual up pgadmin
+  # - Start Headless
+  #   docker-compose --profile manual up -d pgadmin
+  # - To Stop
+  #   docker-compose stop pgadmin
+  # - Runs on port 5050 by default.
+  #################################################
+  pgadmin:
+    image: dpage/pgadmin4
+    profiles:
+      - manual
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@admin.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
+      PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
+    volumes:
+      - ./configs/pgadmin.servers.json:/pgadmin4/servers.json:ro
+      - ./configs/pgadmin.pgpass:/var/lib/pgadmin/pgpass:ro
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:80/misc/ping"]
+      interval: 15s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    ports:
+      - "${PGADMIN_PORT}:80"
+    networks:
+      - default_network
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:latest
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/openwebui
+      OLLAMA_HOST: ${OLLAMA_HOST}
+      WEBUI_SECRET_KEY: openwebui
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 15s
+      timeout: 10s
+      start_period: 360s
+      retries: 3
+    ports:
+      - "${OPENWEBUI_PORT}:8080"
+    networks:
+      - default_network
+    restart: unless-stopped
+  n8n:
+    image: n8nio/n8n:latest
+    depends_on:
+      openwebui:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: ${POSTGRES_USER}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD}
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: true
+      N8N_SECURE_COOKIE: false
+      N8N_ENCRYPTION_KEY: n8n
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      interval: 15s
+      timeout: 10s
+      start_period: 360s
+      retries: 3
+    volumes:
+      - ./mnt/n8n:/home/node/.n8n
+    ports:
+      - "${N8N_PORT}:5678"
+    networks:
+      - default_network
+    restart: unless-stopped
+  
+  

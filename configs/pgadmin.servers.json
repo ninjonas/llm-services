@@ -1,0 +1,16 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "PostgreSQL Server 17.6",
+      "Group": "LLM Services (Docker)",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "postgres",
+      "Username": "postgres",
+      "PassFile": "/var/lib/pgadmin/pgpass",
+      "Shared": false,
+      "DBRestriction": ""
+    }
+  }
+}
+
