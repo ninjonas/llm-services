@@ -65,7 +65,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/openwebui
-      OLLAMA_HOST: ${OLLAMA_HOST}
+      OLLAMA_HOST: http://${OLLAMA_HOST}:11434
       WEBUI_SECRET_KEY: openwebui
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/"]
