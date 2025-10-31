@@ -1,3 +1,6 @@
 .DS_Store
 .env
 mnt/
+!mnt/in/
+!mnt/out/
+system-prompt.md

@@ -45,17 +45,18 @@ services:
       PGADMIN_CONFIG_SERVER_MODE: 'False'
       PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
       PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
+      PGADMIN_LISTEN_PORT: ${PGADMIN_PORT}
     volumes:
       - ./configs/pgadmin.servers.json:/pgadmin4/servers.json:ro
       - ./configs/pgadmin.pgpass:/var/lib/pgadmin/pgpass:ro
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:80/misc/ping"]
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:${PGADMIN_PORT}/misc/ping"]
       interval: 15s
       timeout: 10s
       start_period: 60s
       retries: 3
     ports:
-      - "${PGADMIN_PORT}:80"
+      - "${PGADMIN_PORT}:${PGADMIN_PORT}"
     networks:
       - default_network
   openwebui:
@@ -67,14 +68,15 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/openwebui
       OLLAMA_HOST: http://${OLLAMA_HOST}:11434
       WEBUI_SECRET_KEY: openwebui
+      PORT: ${OPENWEBUI_PORT}
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      test: ["CMD", "curl", "-f", "http://localhost:${OPENWEBUI_PORT}/health"]
       interval: 15s
       timeout: 10s
       start_period: 360s
       retries: 3
     ports:
-      - "${OPENWEBUI_PORT}:8080"
+      - "${OPENWEBUI_PORT}:${OPENWEBUI_PORT}"
     networks:
       - default_network
     restart: unless-stopped
@@ -90,19 +92,25 @@ services:
       DB_POSTGRESDB_DATABASE: n8n
       DB_POSTGRESDB_USER: ${POSTGRES_USER}
       DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD}
+      NODE_FUNCTION_ALLOW_EXTERNAL: "*"
+      NODE_FUNCTION_ALLOW_BUILTIN: "*"
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: true
       N8N_SECURE_COOKIE: false
       N8N_ENCRYPTION_KEY: n8n
+      N8N_PORT: ${N8N_PORT}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5678/healthz"]
+      test: ["CMD", "curl", "-f", "http://localhost:${N8N_PORT}/healthz"]
       interval: 15s
       timeout: 10s
       start_period: 360s
       retries: 3
     volumes:
       - ./mnt/n8n:/home/node/.n8n
+      - ./mnt/in:/mnt/in # input files for n8n workflows
+      - ./mnt/out:/mnt/out # output files from n8n workflows
     ports:
-      - "${N8N_PORT}:5678"
+      - "${N8N_PORT}:${N8N_PORT}"
     networks:
       - default_network
     restart: unless-stopped

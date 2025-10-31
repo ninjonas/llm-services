@@ -1,0 +1,168 @@
+{
+  "name": "Image Processor",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "662ce52d-143e-43a0-97b0-947a7e9638fc",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "/mnt/in/bengal-cat.jpg",
+        "options": {
+          "systemMessage": "You are an AI visual analysis agent. You will be given a URL to an image. You have two tools available: (1) `analyze_image`, (2) `describe_image`. Use them in sequence to understand the image and return a final JSON response with ‘objects’ and ‘description’ fields."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "f5b9f13e-3a50-4dcc-aa98-01d722b6d2e8",
+      "name": "AI Agent",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst OpenAI = require(\"openai\");\n\nconst openai = new OpenAI({ \n  apiKey: process.env.OPENAI_API_KEY \n});\n\n// Read the file from the input path and convert to base64\nconst filePath = $input.item.json.input;\nconst imageBuffer = fs.readFileSync(filePath);\nconst img = imageBuffer.toString('base64');\n\nconst res = await openai.chat.completions.create({\n  model: \"gpt-4o-mini\",\n  messages: [\n    {\n      role: \"system\",\n      content: \"You are a creative image description assistant. Describe the image in 1-2 paragraphs using the object list context.\"\n    },\n    {\n      role: \"user\",\n      content: [\n        { type: \"text\", text: \"Analyze this image.\" },\n        { \n          type: \"image_url\", \n          image_url: { \n            url: `data:image/jpeg;base64,${img}` \n          } \n        },\n      ],\n    },\n  ],\n});\n\nconsole.log(res.choices[0].message.content);\n\nreturn res.choices[0].message.content ;"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        880,
+        464
+      ],
+      "id": "127ad440-b61c-423c-8b1d-8cfc45e826ee",
+      "name": "describe_image"
+    },
+    {
+      "parameters": {
+        "model": "llama3.1:latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        208,
+        304
+      ],
+      "id": "945834b9-e759-478c-9f35-b1974dd71e7c",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "nhlMiaEuRr8sNXNE",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        384,
+        304
+      ],
+      "id": "db331e3a-0ec8-4e86-ba5a-34debc0ec75a",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "uOn1mpEJYYbdPb19",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst OpenAI = require(\"openai\");\n\nconst openai = new OpenAI({ \n  apiKey: process.env.OPENAI_API_KEY \n});\n\n// Read the file from the input path and convert to base64\nconst filePath = $input.item.json.input;\nconst imageBuffer = fs.readFileSync(filePath);\nconst img = imageBuffer.toString('base64');\n\nconst res = await openai.chat.completions.create({\n  model: \"gpt-4o-mini\",\n  response_format: { type: \"json_object\" },\n  messages: [\n    {\n      role: \"system\",\n      content: \"You are an image recognition model. Given an image, output JSON with an 'objects' array. Each object should have 'label' (string) and 'count' (number) properties.\"\n    },\n    {\n      role: \"user\",\n      content: [\n        { type: \"text\", text: \"Analyze this image.\" },\n        { \n          type: \"image_url\", \n          image_url: { \n            url: `data:image/jpeg;base64,${img}` \n          } \n        },\n      ],\n    },\n  ],\n});\n\nconsole.log(res.choices[0].message.content);\n\nreturn res.choices[0].message.content;"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        704,
+        464
+      ],
+      "id": "022f49d8-7d21-418a-a29c-bb1f220ebfc4",
+      "name": "analyze_image",
+      "notesInFlow": false
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "describe_image": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "analyze_image": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "08695235-48cd-40ba-a8ba-082a2142e722",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9"
+  },
+  "id": "nZcvnefOKo8E9DNr",
+  "tags": []
+}
